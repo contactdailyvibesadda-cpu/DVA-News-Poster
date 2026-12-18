@@ -1,26 +1,33 @@
 # DVA News Poster (Android)
 
-Fetches Hindi headlines (Bollywood, cricket, politics, tech, sports, business, inspiring, viral) from public
-HTTPS RSS, lets you edit headline / key points / source, optionally add your own photo, and renders a
-9:16 poster (2160x3840) with the DVA logo, DailyVibesAdda branding, copyright footer and your Section 52(1)(b)
-disclaimer. Share straight to Instagram Edits (or any app) or save to Pictures/DailyVibesAdda.
+DailyVibesAdda Android app for preparing Hindi news posters. It fetches headlines from public HTTPS RSS feeds, lets you edit the headline, key points and source, optionally add your own photo, and renders a 9:16 poster (2160 × 3840) with DailyVibesAdda branding, copyright footer and disclaimer. You can share the poster to another app or save it to Pictures/DailyVibesAdda.
 
 ## Fact-lock
-Poster text = only what you see in the fields. Nothing is auto-added: no dates, places, numbers or quotes.
-Edit the text to match the source article before sharing.
 
-## One-time setup
-1. Edit `gradle.properties` -> `OWNER_NAME=` your full legal name. Edit `LICENSE` the same way.
-2. Create your private signing key (keep the .jks and passwords safe, never share them):
-   keytool -genkeypair -v -keystore dva.jks -alias dva -keyalg RSA -keysize 4096 -validity 10000
-3. Push this folder to a PRIVATE GitHub repo. Add repo Secrets: KEYSTORE_BASE64 (`base64 -w0 dva.jks`),
-   KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
-4. Actions -> "Build signed APK" -> Run workflow -> download the APK artifact -> install on your phone.
-   (Or open the folder in Android Studio and Build > Generate Signed Bundle/APK.)
+Poster text is limited to the fields shown in the app. No dates, places, numbers or quotes are automatically added. Verify and edit all text against the source article before sharing.
 
-## Security built in
-- Only INTERNET permission; HTTPS only (cleartext blocked); no backups; no analytics/trackers/third-party libs.
-- Poster shared through a private FileProvider (cache only, old files auto-deleted); photos via system picker (no storage permission).
-- Release APK is R8-obfuscated/shrunk and signed with YOUR key; secrets only via CI environment, never in code.
-- Copyright: proprietary LICENSE, headers in every source file, in-app About, and © line on every poster.
-Note: no app is unhackable, and copyright is automatic in India on creation; you can optionally register it with the Copyright Office.
+## Build an APK on GitHub (no private signing key required)
+
+1. Create or open your GitHub repository.
+2. Upload the **contents of this ZIP** to the repository root (so `settings.gradle.kts`, `app/` and `.github/` are at the top level, not inside an extra nested folder).
+3. Open the repository's **Actions** tab and enable GitHub Actions if prompted.
+4. The workflow named **Build debug APK** starts automatically after a push. You can also select it and choose **Run workflow**.
+5. Open the completed workflow run, scroll to **Artifacts**, and download `DVA-News-Poster-debug-APK`.
+6. Extract the downloaded artifact ZIP. Install `app-debug.apk` on your Android device. Android may ask you to allow installation from that source.
+
+The debug APK is automatically signed with Android's debug certificate. This is suitable for testing and personal installation; it is not a Play Store release signature. A private release key is not needed for this workflow.
+
+## Optional app owner setting
+
+Edit `gradle.properties` and replace `OWNER_NAME=YOUR NAME HERE` with the legal owner name you want displayed in the app. Do not put signing passwords or private keys in this repository.
+
+## Security notes
+
+- The app requests INTERNET permission for public RSS feeds and uses HTTPS; cleartext traffic is blocked.
+- No analytics or tracking SDKs are included.
+- Photos are selected through the Android system picker; no broad storage permission is requested.
+- Shared poster files use Android FileProvider.
+
+## Local build
+
+Open the project in Android Studio with Android SDK 34 installed, then build the `app` module's debug variant, or run `gradle assembleDebug` with Gradle 8.9 and Java 17.
