@@ -86,7 +86,16 @@ object NewsRepo {
         }
         return try {
             if (conn.responseCode != 200) return item
-            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.read().take(500_000) }
+            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
+                val buffer = CharArray(8192)
+                val content = StringBuilder()
+                while (content.length < 500_000) {
+                    val count = reader.read(buffer, 0, minOf(buffer.size, 500_000 - content.length))
+                    if (count < 0) break
+                    content.append(buffer, 0, count)
+                }
+                content.toString()
+            }
             val detail = extractMetaDescription(html)
             if (detail.isBlank()) item else item.copy(description = detail)
         } catch (_: Exception) {
