@@ -22,6 +22,9 @@ class PosterActivity : Activity() {
     private lateinit var etHead: EditText
     private lateinit var etPoints: EditText
     private var source = ""; private var category = ""
+    private var link = ""
+    private var published = ""
+    private var initialPointText = ""
     private var photo: Bitmap? = null
     private val pickCode = 11
 
@@ -31,6 +34,8 @@ class PosterActivity : Activity() {
         super.onCreate(b)
         source = intent.getStringExtra("source") ?: ""
         category = intent.getStringExtra("category") ?: ""
+        link = intent.getStringExtra("link") ?: ""
+        published = intent.getStringExtra("published") ?: ""
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(34), dp(14), dp(14)) }
         val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0B1030")); addView(col) }
 
@@ -41,7 +46,9 @@ class PosterActivity : Activity() {
         etPoints = EditText(this).apply {
             hint = "मुख्य बिंदु (हर लाइन एक बिंदु) — सिर्फ़ स्रोत में लिखे तथ्य"; setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY); minLines = 3
+            setText(buildPoints(intent.getStringExtra("description") ?: ""))
         }
+        initialPointText = etPoints.text.toString()
         val etSource = EditText(this).apply { setText(source); hint = "स्रोत"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
         etSource.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { source = s.toString(); refresh() }
@@ -62,15 +69,65 @@ class PosterActivity : Activity() {
         col.addView(btn("फोटो चुनें (अपनी गैलरी से)") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), pickCode)
         })
+        col.addView(btn("मूल खबर खोलें") { openArticle() })
         col.addView(preview, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
         col.addView(btn("Instagram / Edits पर शेयर करें") { share() })
         col.addView(btn("गैलरी में सेव करें") { save() })
         setContentView(sv)
         refresh()
+        loadDetails()
+    }
+
+    private fun buildPoints(description: String): String {
+        val clean = NewsRepo.cleanText(description)
+        if (clean.isBlank()) return ""
+        val sentences = clean.split(Regex("[।.!?\\n]+"))
+            .map { it.trim() }
+            .filter { it.length >= 8 }
+            .distinct()
+            .take(6)
+        return if (sentences.isNotEmpty()) sentences.joinToString("\n") else clean.take(600)
+    }
+
+    private fun loadDetails() {
+        if (link.isBlank()) return
+        Thread {
+            val base = NewsItem(
+                etHead.text.toString(),
+                source,
+                link,
+                intent.getStringExtra("description") ?: "",
+                intent.getStringExtra("published") ?: ""
+            )
+            val detail = NewsRepo.fetchDetails(base)
+            if (detail.description.isNotBlank() && detail.description != base.description) {
+                runOnUiThread {
+                    val points = buildPoints(detail.description)
+                    if (points.isNotBlank() &&
+                        (etPoints.text.isBlank() || etPoints.text.toString() == initialPointText)
+                    ) etPoints.setText(points)
+                }
+            }
+        }.start()
+    }
+
+    private fun openArticle() {
+        if (link.isBlank()) {
+            Toast.makeText(this, "मूल खबर का लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (_: Exception) {
+            Toast.makeText(this, "लिंक नहीं खुला", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun points() = etPoints.text.toString().split("\n")
-    private fun build(scale: Float) = PosterRenderer.render(etHead.text.toString(), points(), source, category, photo, BuildConfig.OWNER_NAME, scale)
+    private fun build(scale: Float): Bitmap {
+        val sourceText = listOf(source, published).filter { it.isNotBlank() }.joinToString(" • ")
+        return PosterRenderer.render(etHead.text.toString(), points(), sourceText, category, photo, BuildConfig.OWNER_NAME, scale)
+    }
     private fun refresh() { preview.setImageBitmap(build(0.5f)) }
 
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {

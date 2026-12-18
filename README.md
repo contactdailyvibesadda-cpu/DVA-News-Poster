@@ -1,6 +1,6 @@
 # DVA News Poster (Android)
 
-DailyVibesAdda Android app for preparing Hindi news posters. It fetches headlines from public HTTPS RSS feeds, lets you edit the headline, key points and source, optionally add your own photo, and renders a 9:16 poster (2160 × 3840) with DailyVibesAdda branding, copyright footer and disclaimer. You can share the poster to another app or save it to Pictures/DailyVibesAdda.
+DailyVibesAdda Android app for preparing Hindi news posters. It fetches headlines, summaries, publish times and sources from public HTTPS RSS feeds, adds available article metadata as extra detail, lets you edit the headline and key points, optionally add your own photo, and renders a 9:16 poster (2160 × 3840) with DailyVibesAdda branding, copyright footer and disclaimer. You can open the original report, share the poster to another app or save it to Pictures/DailyVibesAdda.
 
 ## Fact-lock
 

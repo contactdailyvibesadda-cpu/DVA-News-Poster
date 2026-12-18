@@ -60,7 +60,15 @@ class MainActivity : Activity() {
                 val v = super.getView(pos, cv, parent)
                 v.findViewById<TextView>(android.R.id.text1).apply { setTextColor(Color.WHITE); textSize = 17f; maxLines = 3 }
                 v.findViewById<TextView>(android.R.id.text2).apply {
-                    setTextColor(Color.parseColor("#FFC27A")); text = items.getOrNull(pos)?.source ?: ""
+                    setTextColor(Color.parseColor("#FFC27A"))
+                    val item = items.getOrNull(pos)
+                    val parts = listOfNotNull(
+                        item?.source?.takeIf { it.isNotBlank() },
+                        item?.published?.takeIf { it.isNotBlank() },
+                        item?.description?.takeIf { it.isNotBlank() }?.let { it.take(180) }
+                    )
+                    text = parts.joinToString(" • ")
+                    maxLines = 4
                 }
                 return v
             }
@@ -71,7 +79,12 @@ class MainActivity : Activity() {
             setOnItemClickListener { _, _, pos, _ ->
                 val it = items[pos]
                 startActivity(Intent(this@MainActivity, PosterActivity::class.java)
-                    .putExtra("title", it.title).putExtra("source", it.source).putExtra("category", current))
+                    .putExtra("title", it.title)
+                    .putExtra("source", it.source)
+                    .putExtra("category", current)
+                    .putExtra("description", it.description)
+                    .putExtra("published", it.published)
+                    .putExtra("link", it.link))
             }
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
