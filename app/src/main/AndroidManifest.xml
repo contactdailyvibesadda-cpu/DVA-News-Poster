@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The ONLY permission: needed to fetch public news RSS over HTTPS. -->
+    <!-- HTTPS access for public news feeds and Firebase Authentication/Firestore. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application
@@ -30,6 +30,15 @@
             android:name=".NewsDetailActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AuthActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".AdminActivity"
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

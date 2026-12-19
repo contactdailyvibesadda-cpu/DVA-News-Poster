@@ -8,7 +8,7 @@ import android.text.TextPaint
 
 /** Draws a 1080x1920 (9:16) news-style poster, scaled by [scale] (2f = 2160x3840). */
 object PosterRenderer {
-    const val DISCLAIMER = "This content is used under Section 52(1) (b) of the Indian Copyright Act which allows the use of copyrighted material for reporting current events, teaching, research, and news. We do not claim ownership; full credit goes to the original creator. The claims mentioned are based on circulating reports and have not been independently verified."
+    const val DISCLAIMER = "Check facts against the original publisher. Attribution does not grant permission to reuse copyrighted text or images; review the publisher's terms and obtain permission where required."
 
     private fun tp(size: Float, color: Int, bold: Boolean) = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = size; this.color = color

@@ -4,6 +4,10 @@ plugins {
 }
 
 val ownerName: String = (project.findProperty("OWNER_NAME") as String?) ?: ""
+fun configValue(name: String): String =
+    (project.findProperty(name) as String?) ?: System.getenv(name) ?: ""
+fun buildConfigString(value: String): String =
+    "\"${value.replace("\\", "\\\\").replace("\"", "\\\"")}\""
 
 android {
     namespace = "com.dailyvibesadda.newsposter"
@@ -16,6 +20,9 @@ android {
         versionCode = 1
         versionName = "1.0.0"
         buildConfigField("String", "OWNER_NAME", "\"$ownerName\"")
+        buildConfigField("String", "FIREBASE_API_KEY", buildConfigString(configValue("FIREBASE_API_KEY")))
+        buildConfigField("String", "FIREBASE_APP_ID", buildConfigString(configValue("FIREBASE_APP_ID")))
+        buildConfigField("String", "FIREBASE_PROJECT_ID", buildConfigString(configValue("FIREBASE_PROJECT_ID")))
     }
 
     buildFeatures { buildConfig = true }
@@ -52,4 +59,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
 }

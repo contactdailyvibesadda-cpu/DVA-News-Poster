@@ -34,6 +34,9 @@ object NewsRepo {
         val url = "https://news.google.com/rss/search?q=$q&hl=hi&gl=IN&ceid=IN:hi"
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000; readTimeout = 15000
+            useCaches = false
+            setRequestProperty("Cache-Control", "no-cache")
+            setRequestProperty("Pragma", "no-cache")
             setRequestProperty("User-Agent", "DVANewsPoster/1.0")
         }
 

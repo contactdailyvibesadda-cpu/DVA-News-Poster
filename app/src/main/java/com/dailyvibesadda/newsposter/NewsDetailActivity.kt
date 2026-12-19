@@ -14,8 +14,6 @@ import android.widget.*
 
 class NewsDetailActivity : Activity() {
     private lateinit var item: NewsItem
-    private lateinit var summary: TextView
-    private lateinit var summaryStatus: TextView
     private lateinit var saveButton: TextView
     private val ink = Color.rgb(19, 30, 55)
     private val muted = Color.rgb(104, 119, 142)
@@ -107,63 +105,21 @@ class NewsDetailActivity : Activity() {
             setTextColor(muted)
         })
 
-        val detailCard = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(17), dp(16), dp(17), dp(17))
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(16).toFloat()
-                setStroke(dp(1), Color.rgb(231, 235, 242))
-            }
-        }
-        detailCard.addView(TextView(this).apply {
-            text = "खबर का सार"
-            textSize = 16f
-            setTextColor(ink)
-            setTypeface(typeface, Typeface.BOLD)
-        })
-        summaryStatus = TextView(this).apply {
-            text = "प्रकाशक से उपलब्ध अतिरिक्त जानकारी देखी जा रही है…"
-            textSize = 12f
-            setTextColor(muted)
-            setPadding(0, dp(8), 0, dp(8))
-        }
-        detailCard.addView(summaryStatus)
-        summary = TextView(this).apply {
-            text = NewsRepo.cleanText(item.description).ifBlank {
-                "इस खबर के लिए RSS फ़ीड में अलग सारांश उपलब्ध नहीं है। पूरी रिपोर्ट के लिए मूल प्रकाशक का लिंक खोलें।"
-            }
-            textSize = 16f
-            setTextColor(Color.rgb(55, 67, 87))
-            setLineSpacing(dp(4).toFloat(), 1f)
-        }
-        detailCard.addView(summary)
-        content.addView(detailCard, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(20)
-        })
-
         content.addView(TextView(this).apply {
-            text = "तथ्यों और पूरे संदर्भ के लिए मूल प्रकाशक की रिपोर्ट देखें।"
-            textSize = 13f
+            text = "पूरी खबर और सभी विवरण मूल प्रकाशक की वेबसाइट पर उपलब्ध हैं। DVA News केवल शीर्षक और स्रोत जानकारी दिखाता है।"
+            textSize = 15f
             setTextColor(muted)
-            setPadding(dp(2), dp(16), dp(2), dp(4))
+            setPadding(dp(2), dp(24), dp(2), dp(10))
         })
-        content.addView(actionButton("मूल खबर पढ़ें", true) { openArticle() },
+        content.addView(actionButton("प्रकाशक की पूरी खबर पढ़ें", true) { openArticle() },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
         content.addView(actionButton("खबर से पोस्टर बनाएँ", false) { createPoster() },
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        content.addView(TextView(this).apply {
-            text = "सारांश सार्वजनिक समाचार फ़ीड और उपलब्ध प्रकाशक मेटाडेटा पर आधारित है।"
-            textSize = 12f
-            setTextColor(muted)
-            setPadding(dp(2), dp(18), dp(2), 0)
-        })
         val scroll = ScrollView(this).apply { addView(content) }
         screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(screen)
 
         updateSaveButton()
-        loadPublisherSummary()
     }
 
     private fun actionButton(label: String, primary: Boolean, action: () -> Unit) =
@@ -182,26 +138,6 @@ class NewsDetailActivity : Activity() {
             isFocusable = true
             setOnClickListener { action() }
         }
-
-    private fun loadPublisherSummary() {
-        if (item.link.isBlank()) {
-            summaryStatus.text = "मूल रिपोर्ट का लिंक उपलब्ध नहीं है"
-            return
-        }
-        Thread {
-            val detailed = NewsRepo.fetchDetails(item)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val text = NewsRepo.cleanText(detailed.description)
-                if (text.isNotBlank()) {
-                    summary.text = text
-                    summaryStatus.text = "उपलब्ध रिपोर्ट विवरण"
-                } else {
-                    summaryStatus.text = "फ़ीड में उपलब्ध सारांश"
-                }
-            }
-        }.start()
-    }
 
     private fun updateSaveButton() {
         val saved = NewsBookmarks.contains(this, item.link)

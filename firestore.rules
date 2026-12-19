@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authenticated() {
+      return request.auth != null;
+    }
+
+    function verified() {
+      return authenticated() && request.auth.token.email_verified == true;
+    }
+
+    function admin() {
+      return verified()
+        && get(/databases/$(database)/documents/members/$(request.auth.uid)).data.role == "admin";
+    }
+
+    match /members/{userId} {
+      allow create: if authenticated()
+        && request.auth.uid == userId
+        && request.resource.data.keys().hasAll(["displayName", "email", "role", "createdAt"])
+        && request.resource.data.keys().hasOnly(["displayName", "email", "role", "createdAt"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80
+        && request.resource.data.email is string
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == "member"
+        && request.resource.data.createdAt == request.time;
+
+      allow get: if verified() && (request.auth.uid == userId || admin());
+      allow list: if admin();
+
+      allow update: if verified()
+        && request.auth.uid == userId
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["displayName"])
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() >= 2
+        && request.resource.data.displayName.size() <= 80;
+
+      allow delete: if false;
+    }
+  }
+}

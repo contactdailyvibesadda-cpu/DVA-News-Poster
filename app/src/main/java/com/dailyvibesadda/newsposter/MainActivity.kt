@@ -7,6 +7,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -23,6 +24,7 @@ class MainActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var savedButton: TextView
     private lateinit var refreshButton: TextView
+    private lateinit var accountButton: TextView
     private lateinit var categoryRow: LinearLayout
     private var current = NewsRepo.categories.keys.first()
     private var savedOnly = false
@@ -53,14 +55,14 @@ class MainActivity : Activity() {
         val brand = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             addView(TextView(this@MainActivity).apply {
-                text = "DAILYVIBESADDA"
+                text = "DVA NEWS"
                 setTextColor(Color.WHITE)
                 textSize = 19f
                 setTypeface(typeface, Typeface.BOLD)
-                letterSpacing = 0.06f
+                letterSpacing = 0.04f
             })
             addView(TextView(this@MainActivity).apply {
-                text = "ताज़ा खबरें, साफ़ और भरोसेमंद"
+                text = "ताज़ा खबरें, मूल स्रोतों से"
                 setTextColor(Color.rgb(184, 197, 218))
                 textSize = 12f
                 setPadding(0, dp(3), 0, 0)
@@ -77,6 +79,9 @@ class MainActivity : Activity() {
             applyFilter()
         }
         header.addView(savedButton)
+        accountButton = toolButton("♙", "खाता")
+        accountButton.setOnClickListener { openAccount() }
+        header.addView(accountButton)
         val about = toolButton("⋯", "जानकारी")
         about.setOnClickListener { about() }
         header.addView(about)
@@ -125,12 +130,17 @@ class MainActivity : Activity() {
             divider = null
             clipToPadding = false
             setPadding(dp(10), 0, dp(10), dp(10))
-            setOnItemClickListener { _, _, position, _ -> openDetails(visibleItems[position]) }
+            setOnItemClickListener { _, _, position, _ -> openArticle(visibleItems[position]) }
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         updateSavedButton()
         load(current)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::accountButton.isInitialized) updateAccountButton()
     }
 
     private fun toolButton(symbol: String, description: String) = TextView(this).apply {
@@ -187,14 +197,18 @@ class MainActivity : Activity() {
                 if (thisRequest != requestId) return@runOnUiThread
                 refreshButton.isEnabled = true
                 if (result == null) {
-                    if (items.isEmpty()) status.text = "खबरें लोड नहीं हुईं। इंटरनेट जाँचें और फिर कोशिश करें।"
-                    else status.text = "अपडेट नहीं हो सका • पिछली खबरें दिखा रहे हैं"
+                    applyFilter()
+                    status.text = if (items.isEmpty()) {
+                        "खबरें लोड नहीं हुईं। इंटरनेट जाँचें और फिर कोशिश करें।"
+                    } else {
+                        "अपडेट नहीं हो सका • पिछली खबरें दिखा रहे हैं"
+                    }
                 } else {
                     items.clear()
                     items.addAll(result)
-                    status.text = "$label • ${result.size} खबरें"
+                    applyFilter()
+                    if (result.isEmpty()) status.text = "$label • कोई खबर नहीं मिली"
                 }
-                applyFilter()
             }
         }.start()
     }
@@ -223,7 +237,46 @@ class MainActivity : Activity() {
         savedButton.setTextColor(if (savedOnly) Color.rgb(255, 213, 106) else Color.WHITE)
     }
 
-    private fun openDetails(item: NewsItem) {
+    private fun updateAccountButton() {
+        val user = if (FirebaseServices.initialize(this)) FirebaseServices.auth().currentUser else null
+        accountButton.text = if (user == null) "♙\nलॉगिन" else "✓\nअकाउंट"
+    }
+
+    private fun openAccount() {
+        if (!FirebaseServices.initialize(this)) {
+            startActivity(Intent(this, AuthActivity::class.java))
+            return
+        }
+        val user = FirebaseServices.auth().currentUser
+        if (user == null) {
+            startActivity(Intent(this, AuthActivity::class.java))
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(user.displayName ?: "DVA सदस्य")
+            .setMessage("${user.email.orEmpty()}\nUID: ${user.uid}\nईमेल सत्यापित: ${if (user.isEmailVerified) "हाँ" else "नहीं"}")
+            .setPositiveButton("साइन आउट") { _, _ ->
+                FirebaseServices.auth().signOut()
+                updateAccountButton()
+            }
+            .setNegativeButton("बंद करें", null)
+            .show()
+    }
+
+    private fun openArticle(item: NewsItem) {
+        val uri = Uri.parse(item.link)
+        if (uri.scheme != "https" || uri.host.isNullOrBlank()) {
+            Toast.makeText(this, "मूल खबर का सुरक्षित लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, uri))
+        } catch (_: Exception) {
+            Toast.makeText(this, "मूल खबर नहीं खुली", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun openPosterOptions(item: NewsItem) {
         startActivity(Intent(this, NewsDetailActivity::class.java)
             .putExtra("title", item.title)
             .putExtra("source", item.source)
@@ -236,7 +289,7 @@ class MainActivity : Activity() {
     private fun about() {
         AlertDialog.Builder(this)
             .setTitle("DailyVibesAdda News")
-            .setMessage("खबरें सार्वजनिक RSS स्रोतों से ली जाती हैं। पूरी रिपोर्ट और संदर्भ के लिए मूल प्रकाशक का लिंक खोलें। पोस्टर साझा करने से पहले सभी तथ्यों की जाँच करें।")
+            .setMessage("खबरें Google News की सार्वजनिक RSS फ़ीड से आती हैं; प्रकाशक स्रोत अलग-अलग हो सकते हैं। पूरी रिपोर्ट और संदर्भ के लिए मूल प्रकाशक का लिंक खोलें। पोस्टर साझा करने से पहले तथ्यों और सामग्री के अधिकारों की जाँच करें।")
             .setPositiveButton("ठीक है", null)
             .show()
     }
@@ -295,18 +348,17 @@ class MainActivity : Activity() {
                 textSize = 12f
                 setTextColor(muted)
             })
-            val summary = NewsRepo.cleanText(item.description)
-            if (summary.isNotBlank()) {
-                card.addView(TextView(this@MainActivity).apply {
-                    text = summary.take(190) + if (summary.length > 190) "…" else ""
-                    textSize = 13f
-                    setTextColor(Color.rgb(73, 86, 108))
-                    maxLines = 3
-                    setPadding(0, dp(9), 0, 0)
-                })
-            }
+            card.addView(TextView(this@MainActivity).apply {
+                text = "पोस्टर बनाएँ"
+                textSize = 13f
+                setTextColor(accent)
+                setTypeface(typeface, Typeface.BOLD)
+                gravity = Gravity.END
+                setPadding(0, dp(10), 0, 0)
+                setOnClickListener { openPosterOptions(item) }
+            })
             return card.apply {
-                setOnClickListener { openDetails(item) }
+                setOnClickListener { openArticle(item) }
                 isClickable = true
                 isFocusable = true
             }.also {
