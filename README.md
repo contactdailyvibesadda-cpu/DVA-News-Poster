@@ -1,10 +1,16 @@
 # DVA News Poster (Android)
 
-DailyVibesAdda Android app for reading Hindi news and preparing news posters. Browse categories, search headlines, save stories, and tap a headline to view its summary, publisher and date, share the story, open the original report, or create a poster. Poster text and photos are editable before sharing; output is 9:16 (2160 × 3840) with DailyVibesAdda branding and disclaimer.
+DailyVibesAdda Android app for reading Hindi news and preparing news posters. Browse categories, search headlines, save stories, and tap a headline to view its summary and the publisher's full report inside the app. Each category fetches its own headlines when selected; the refresh button reloads the selected category. Posters are available only after an authorized admin signs in.
 
 ## Fact-lock
 
-Poster text is limited to the fields shown in the app. Headlines, summaries, source names and publish times come from the selected news feed; verify and edit the details against the original article before sharing.
+Headlines and summaries come from public RSS feeds. Full reports are rendered from the original publisher's webpage in the in-app browser, not copied or republished; some publishers may block embedded viewing or require a subscription. Poster text is limited to the fields shown in the app. Verify and edit details against the original article before sharing.
+
+## Admin poster access
+
+Poster creation requires a Firebase Authentication email/password account whose email is listed in `ADMIN_EMAILS` in `gradle.properties`. Enable Email/Password sign-in in the Firebase console and create the admin account there. To sign in within the app, open **जानकारी → Admin प्रवेश**; after signing in, the poster button appears on news details. Signing out hides it again.
+
+Set the Firebase project's Web API key as the `FIREBASE_API_KEY` Gradle property or environment variable when building. For GitHub Actions builds, add it as the repository Actions secret `FIREBASE_API_KEY`. The default admin email is `contactdailyvibesadda@gmail.com`; edit `ADMIN_EMAILS` to change it. The email allowlist is compiled into the app and is intended as an app UI gate for this local poster feature, not as server-side authorization against a modified client.
 
 ## Build an APK on GitHub (no private signing key required)
 
@@ -24,6 +30,7 @@ The debug APK is automatically signed with Android's debug certificate. This is 
 ## Security notes
 
 - The app requests INTERNET permission for public RSS feeds and uses HTTPS; cleartext traffic is blocked.
+- Admin credentials are sent to Firebase Authentication over HTTPS and are not stored by the app.
 - No analytics or tracking SDKs are included.
 - Photos are selected through the Android system picker; no broad storage permission is requested.
 - Shared poster files use Android FileProvider.

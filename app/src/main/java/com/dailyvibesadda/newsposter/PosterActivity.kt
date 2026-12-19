@@ -35,6 +35,11 @@ class PosterActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (!AdminAuth.isAdmin) {
+            Toast.makeText(this, "पोस्टर केवल Admin बना सकते हैं", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         source = intent.getStringExtra("source") ?: ""
         category = intent.getStringExtra("category") ?: ""
         link = intent.getStringExtra("link") ?: ""

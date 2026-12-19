@@ -9,6 +9,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.text.Editable
+import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
@@ -234,11 +235,86 @@ class MainActivity : Activity() {
     }
 
     private fun about() {
-        AlertDialog.Builder(this)
+        val dialog = AlertDialog.Builder(this)
             .setTitle("DailyVibesAdda News")
-            .setMessage("खबरें सार्वजनिक RSS स्रोतों से ली जाती हैं। पूरी रिपोर्ट और संदर्भ के लिए मूल प्रकाशक का लिंक खोलें। पोस्टर साझा करने से पहले सभी तथ्यों की जाँच करें।")
+            .setMessage("हेडलाइंस सार्वजनिक RSS फ़ीड से आती हैं। पूरी रिपोर्ट ऐप के भीतर प्रकाशक के पेज पर दिखाई जाती है; उपलब्धता प्रकाशक पर निर्भर करती है। पोस्टर केवल अधिकृत एडमिन बना सकते हैं।")
             .setPositiveButton("ठीक है", null)
-            .show()
+            .setNeutralButton(if (AdminAuth.isAdmin) "Admin से साइन आउट" else "Admin प्रवेश", null)
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
+                if (AdminAuth.isAdmin) {
+                    AdminAuth.signOut()
+                    Toast.makeText(this, "Admin से साइन आउट हो गया", Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                } else {
+                    dialog.dismiss()
+                    showAdminSignIn()
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAdminSignIn() {
+        if (!AdminAuth.isConfigured) {
+            Toast.makeText(this, "Firebase Authentication कॉन्फ़िगर नहीं है", Toast.LENGTH_LONG).show()
+            return
+        }
+
+        val email = EditText(this).apply {
+            hint = "Admin ईमेल"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+            setSingleLine()
+        }
+        val password = EditText(this).apply {
+            hint = "पासवर्ड"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            setSingleLine()
+        }
+        val fields = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            addView(email)
+            addView(password)
+        }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Admin साइन-इन")
+            .setView(fields)
+            .setNegativeButton("रद्द करें", null)
+            .setPositiveButton("साइन-इन", null)
+            .create()
+        dialog.setOnShowListener {
+            val signInButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            signInButton.setOnClickListener {
+                val enteredEmail = email.text.toString()
+                val enteredPassword = password.text.toString()
+                if (enteredEmail.isBlank() || enteredPassword.isBlank()) {
+                    Toast.makeText(this, "ईमेल और पासवर्ड दर्ज करें", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
+                }
+                signInButton.isEnabled = false
+                Thread {
+                    val error = try {
+                        AdminAuth.signIn(enteredEmail, enteredPassword)
+                        null
+                    } catch (e: Exception) {
+                        e.message ?: "Admin साइन-इन नहीं हो सका"
+                    }
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        if (error == null) {
+                            Toast.makeText(this, "Admin साइन-इन सफल", Toast.LENGTH_SHORT).show()
+                            dialog.dismiss()
+                        } else {
+                            signInButton.isEnabled = true
+                            Toast.makeText(this, error, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }.start()
+            }
+        }
+        dialog.show()
     }
 
     private inner class NewsAdapter : BaseAdapter() {

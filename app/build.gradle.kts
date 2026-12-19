@@ -4,6 +4,13 @@ plugins {
 }
 
 val ownerName: String = (project.findProperty("OWNER_NAME") as String?) ?: ""
+val firebaseApiKey: String =
+    System.getenv("FIREBASE_API_KEY") ?: (project.findProperty("FIREBASE_API_KEY") as String?) ?: ""
+val adminEmails: String =
+    System.getenv("ADMIN_EMAILS") ?: (project.findProperty("ADMIN_EMAILS") as String?) ?: ""
+
+fun String.asBuildConfigString(): String =
+    "\"" + replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
 android {
     namespace = "com.dailyvibesadda.newsposter"
@@ -15,7 +22,9 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "OWNER_NAME", "\"$ownerName\"")
+        buildConfigField("String", "OWNER_NAME", ownerName.asBuildConfigString())
+        buildConfigField("String", "FIREBASE_API_KEY", firebaseApiKey.asBuildConfigString())
+        buildConfigField("String", "ADMIN_EMAILS", adminEmails.asBuildConfigString())
     }
 
     buildFeatures { buildConfig = true }

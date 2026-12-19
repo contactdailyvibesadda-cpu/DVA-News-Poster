@@ -10,12 +10,22 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
 import android.widget.*
 
 class NewsDetailActivity : Activity() {
     private lateinit var item: NewsItem
     private lateinit var summary: TextView
     private lateinit var summaryStatus: TextView
+    private lateinit var articleStatus: TextView
+    private lateinit var articleWebView: WebView
+    private lateinit var browserButton: TextView
+    private lateinit var posterButton: TextView
     private lateinit var saveButton: TextView
     private val ink = Color.rgb(19, 30, 55)
     private val muted = Color.rgb(104, 119, 142)
@@ -59,6 +69,14 @@ class NewsDetailActivity : Activity() {
             setTextColor(Color.WHITE)
             setTypeface(typeface, Typeface.BOLD)
         }, LinearLayout.LayoutParams(0, -2, 1f))
+        toolbar.addView(TextView(this).apply {
+            text = "↻"
+            textSize = 25f
+            gravity = Gravity.CENTER
+            setTextColor(Color.WHITE)
+            contentDescription = "लेख रीफ़्रेश करें"
+            setOnClickListener { loadArticle() }
+        }, LinearLayout.LayoutParams(dp(40), dp(48)))
         saveButton = TextView(this).apply {
             textSize = 23f
             gravity = Gravity.CENTER
@@ -67,7 +85,7 @@ class NewsDetailActivity : Activity() {
             setOnClickListener { toggleSaved() }
         }
         toolbar.addView(saveButton)
-        val shareButton = TextView(this).apply {
+        toolbar.addView(TextView(this).apply {
             text = "↗"
             textSize = 24f
             gravity = Gravity.CENTER
@@ -75,17 +93,16 @@ class NewsDetailActivity : Activity() {
             setPadding(dp(8), 0, 0, 0)
             contentDescription = "खबर शेयर करें"
             setOnClickListener { shareArticle() }
-        }
-        toolbar.addView(shareButton)
+        })
         screen.addView(toolbar)
 
-        val content = LinearLayout(this).apply {
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(22), dp(18), dp(24))
+            setPadding(dp(18), dp(14), dp(18), dp(8))
         }
         val category = intent.getStringExtra("category").orEmpty()
         if (category.isNotBlank()) {
-            content.addView(TextView(this).apply {
+            header.addView(TextView(this).apply {
                 text = category.uppercase()
                 textSize = 12f
                 setTextColor(accent)
@@ -93,98 +110,185 @@ class NewsDetailActivity : Activity() {
                 letterSpacing = 0.06f
             })
         }
-        content.addView(TextView(this).apply {
+        header.addView(TextView(this).apply {
             text = item.title
-            textSize = 25f
+            textSize = 22f
             setTextColor(ink)
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, dp(10), 0, dp(14))
+            maxLines = 4
+            setPadding(0, dp(7), 0, dp(7))
         })
         val meta = listOf(item.source, item.published).filter { it.isNotBlank() }.joinToString("  •  ")
-        content.addView(TextView(this).apply {
+        header.addView(TextView(this).apply {
             text = meta.ifBlank { "सार्वजनिक समाचार फ़ीड" }
-            textSize = 13f
+            textSize = 12f
             setTextColor(muted)
         })
 
         val detailCard = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(17), dp(16), dp(17), dp(17))
+            setPadding(dp(14), dp(10), dp(14), dp(10))
             background = GradientDrawable().apply {
                 setColor(Color.WHITE)
-                cornerRadius = dp(16).toFloat()
+                cornerRadius = dp(14).toFloat()
                 setStroke(dp(1), Color.rgb(231, 235, 242))
             }
         }
         detailCard.addView(TextView(this).apply {
             text = "खबर का सार"
-            textSize = 16f
+            textSize = 14f
             setTextColor(ink)
             setTypeface(typeface, Typeface.BOLD)
         })
         summaryStatus = TextView(this).apply {
             text = "प्रकाशक से उपलब्ध अतिरिक्त जानकारी देखी जा रही है…"
-            textSize = 12f
+            textSize = 11f
             setTextColor(muted)
-            setPadding(0, dp(8), 0, dp(8))
+            setPadding(0, dp(3), 0, dp(4))
         }
         detailCard.addView(summaryStatus)
         summary = TextView(this).apply {
             text = NewsRepo.cleanText(item.description).ifBlank {
-                "इस खबर के लिए RSS फ़ीड में अलग सारांश उपलब्ध नहीं है। पूरी रिपोर्ट के लिए मूल प्रकाशक का लिंक खोलें।"
+                "इस खबर के लिए RSS फ़ीड में अलग सारांश उपलब्ध नहीं है।"
             }
-            textSize = 16f
+            textSize = 14f
             setTextColor(Color.rgb(55, 67, 87))
-            setLineSpacing(dp(4).toFloat(), 1f)
+            setLineSpacing(dp(2).toFloat(), 1f)
+            maxLines = 4
         }
         detailCard.addView(summary)
-        content.addView(detailCard, LinearLayout.LayoutParams(-1, -2).apply {
-            topMargin = dp(20)
+        header.addView(detailCard, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(10)
         })
-
-        content.addView(TextView(this).apply {
-            text = "तथ्यों और पूरे संदर्भ के लिए मूल प्रकाशक की रिपोर्ट देखें।"
-            textSize = 13f
-            setTextColor(muted)
-            setPadding(dp(2), dp(16), dp(2), dp(4))
-        })
-        content.addView(actionButton("मूल खबर पढ़ें", true) { openArticle() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        content.addView(actionButton("खबर से पोस्टर बनाएँ", false) { createPoster() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        content.addView(TextView(this).apply {
-            text = "सारांश सार्वजनिक समाचार फ़ीड और उपलब्ध प्रकाशक मेटाडेटा पर आधारित है।"
+        articleStatus = TextView(this).apply {
+            text = "प्रकाशक का पूरा लेख ऐप में लोड हो रहा है…"
             textSize = 12f
             setTextColor(muted)
-            setPadding(dp(2), dp(18), dp(2), 0)
+            setPadding(dp(18), dp(7), dp(18), dp(5))
+        }
+        screen.addView(header)
+        screen.addView(articleStatus)
+
+        articleWebView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(
+                    view: WebView?,
+                    request: WebResourceRequest
+                ): Boolean = request.url.scheme != "https"
+
+                override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                    articleStatus.text = "प्रकाशक का पूरा लेख ऐप में लोड हो रहा है…"
+                    browserButton.visibility = View.GONE
+                }
+
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    articleStatus.text = "पूरी रिपोर्ट • ${item.source.ifBlank { "मूल प्रकाशक" }}"
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    error: WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) showArticleLoadError()
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: WebResourceRequest?,
+                    errorResponse: WebResourceResponse?
+                ) {
+                    if (request?.isForMainFrame == true &&
+                        errorResponse?.statusCode?.let { it >= 400 } == true
+                    ) showArticleLoadError()
+                }
+            }
+        }
+        screen.addView(articleWebView, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        browserButton = actionButton("ब्राउज़र में खोलें") { openArticle() }.apply {
+            visibility = View.GONE
+        }
+        screen.addView(browserButton, LinearLayout.LayoutParams(-1, dp(46)).apply {
+            setMargins(dp(18), dp(6), dp(18), dp(6))
         })
-        val scroll = ScrollView(this).apply { addView(content) }
-        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        posterButton = actionButton("खबर से पोस्टर बनाएँ") { createPoster() }.apply {
+            visibility = if (AdminAuth.isAdmin) View.VISIBLE else View.GONE
+        }
+        screen.addView(posterButton, LinearLayout.LayoutParams(-1, dp(50)).apply {
+            setMargins(dp(18), dp(6), dp(18), dp(10))
+        })
         setContentView(screen)
 
         updateSaveButton()
         loadPublisherSummary()
+        loadArticle()
     }
 
-    private fun actionButton(label: String, primary: Boolean, action: () -> Unit) =
+    override fun onResume() {
+        super.onResume()
+        if (::posterButton.isInitialized) {
+            posterButton.visibility = if (AdminAuth.isAdmin) View.VISIBLE else View.GONE
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (::articleWebView.isInitialized && articleWebView.canGoBack()) {
+            articleWebView.goBack()
+        } else {
+            super.onBackPressed()
+        }
+    }
+
+    override fun onDestroy() {
+        if (::articleWebView.isInitialized) {
+            articleWebView.stopLoading()
+            articleWebView.destroy()
+        }
+        super.onDestroy()
+    }
+
+    private fun actionButton(label: String, action: () -> Unit) =
         TextView(this).apply {
             text = label
             gravity = Gravity.CENTER
-            textSize = 15f
+            textSize = 14f
             setTypeface(typeface, Typeface.BOLD)
-            setTextColor(if (primary) Color.WHITE else ink)
+            setTextColor(ink)
             background = GradientDrawable().apply {
-                setColor(if (primary) accent else Color.WHITE)
+                setColor(Color.WHITE)
                 cornerRadius = dp(13).toFloat()
-                if (!primary) setStroke(dp(1), Color.rgb(220, 226, 236))
+                setStroke(dp(1), Color.rgb(220, 226, 236))
             }
             isClickable = true
             isFocusable = true
             setOnClickListener { action() }
         }
 
+    private fun loadArticle() {
+        val uri = runCatching { Uri.parse(item.link) }.getOrNull()
+        if (uri == null || uri.scheme != "https") {
+            showArticleLoadError()
+            return
+        }
+        browserButton.visibility = View.GONE
+        articleStatus.text = "प्रकाशक का पूरा लेख ऐप में लोड हो रहा है…"
+        articleWebView.loadUrl(uri.toString())
+    }
+
+    private fun showArticleLoadError() {
+        articleStatus.text = "प्रकाशक का लेख लोड नहीं हुआ। कुछ साइटें ऐप के भीतर पढ़ने की अनुमति नहीं देतीं।"
+        browserButton.visibility = View.VISIBLE
+    }
+
     private fun loadPublisherSummary() {
-        if (item.link.isBlank()) {
+        if (item.link.isBlank() || Uri.parse(item.link).scheme != "https") {
             summaryStatus.text = "मूल रिपोर्ट का लिंक उपलब्ध नहीं है"
             return
         }
@@ -236,6 +340,11 @@ class NewsDetailActivity : Activity() {
     }
 
     private fun createPoster() {
+        if (!AdminAuth.isAdmin) {
+            posterButton.visibility = View.GONE
+            Toast.makeText(this, "पोस्टर केवल Admin बना सकते हैं", Toast.LENGTH_SHORT).show()
+            return
+        }
         startActivity(Intent(this, PosterActivity::class.java)
             .putExtra("title", item.title)
             .putExtra("source", item.source)
