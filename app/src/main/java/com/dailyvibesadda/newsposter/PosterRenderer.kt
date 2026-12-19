@@ -79,7 +79,8 @@ object PosterRenderer {
         // Source + footer
         if (source.isNotBlank()) text(c, "स्रोत: $source", 52f, 1590f, 976, tp(28f, red, true), 1)
         fill.color = Color.parseColor("#111111"); c.drawRect(0f, 1652f, 1080f, 1720f, fill)
-        c.drawText("© DailyVibesAdda • $owner", 52f, 1698f, tp(26f, Color.WHITE, true))
+        val footer = if (owner.isBlank()) "© DailyVibesAdda" else "© DailyVibesAdda • $owner"
+        c.drawText(footer, 52f, 1698f, tp(26f, Color.WHITE, true))
         text(c, DISCLAIMER, 52f, 1736f, 976, tp(18f, Color.parseColor("#444444"), false), 8)
         return bmp
     }

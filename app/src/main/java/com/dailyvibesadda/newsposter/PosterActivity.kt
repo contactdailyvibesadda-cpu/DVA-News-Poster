@@ -12,6 +12,9 @@ import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
 import android.text.TextWatcher
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.widget.*
 import androidx.core.content.FileProvider
@@ -36,20 +39,61 @@ class PosterActivity : Activity() {
         category = intent.getStringExtra("category") ?: ""
         link = intent.getStringExtra("link") ?: ""
         published = intent.getStringExtra("published") ?: ""
-        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(34), dp(14), dp(14)) }
-        val sv = ScrollView(this).apply { setBackgroundColor(Color.parseColor("#0B1030")); addView(col) }
+        window.statusBarColor = Color.rgb(18, 30, 54)
+        window.navigationBarColor = Color.rgb(246, 248, 252)
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(24))
+        }
+        val sv = ScrollView(this).apply {
+            setBackgroundColor(Color.rgb(246, 248, 252))
+            addView(col)
+        }
+
+        col.addView(TextView(this).apply {
+            text = "पोस्टर तैयार करें"
+            textSize = 23f
+            setTextColor(Color.rgb(19, 30, 55))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        })
+        col.addView(TextView(this).apply {
+            text = "शेयर करने से पहले खबर के सभी तथ्य जाँचें"
+            textSize = 13f
+            setTextColor(Color.rgb(104, 119, 142))
+            setPadding(0, dp(4), 0, dp(18))
+        })
 
         etHead = EditText(this).apply {
-            setText(intent.getStringExtra("title") ?: ""); setTextColor(Color.WHITE); hint = "हेडलाइन"
-            setHintTextColor(Color.GRAY)
+            setText(intent.getStringExtra("title") ?: "")
+            setTextColor(Color.rgb(19, 30, 55))
+            hint = "हेडलाइन"
+            setHintTextColor(Color.rgb(125, 137, 155))
+            textSize = 16f
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
         }
         etPoints = EditText(this).apply {
-            hint = "मुख्य बिंदु (हर लाइन एक बिंदु) — सिर्फ़ स्रोत में लिखे तथ्य"; setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY); minLines = 3
+            hint = "मुख्य बिंदु — हर लाइन में एक तथ्य"
+            setTextColor(Color.rgb(19, 30, 55))
+            setHintTextColor(Color.rgb(125, 137, 155))
+            textSize = 15f
+            minLines = 4
+            gravity = Gravity.TOP
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
             setText(buildPoints(intent.getStringExtra("description") ?: ""))
         }
         initialPointText = etPoints.text.toString()
-        val etSource = EditText(this).apply { setText(source); hint = "स्रोत"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+        val etSource = EditText(this).apply {
+            setText(source)
+            hint = "स्रोत"
+            setTextColor(Color.rgb(19, 30, 55))
+            setHintTextColor(Color.rgb(125, 137, 155))
+            textSize = 15f
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            background = fieldBackground()
+        }
         etSource.addTextChangedListener(object : TextWatcher {
             override fun afterTextChanged(s: Editable?) { source = s.toString(); refresh() }
             override fun beforeTextChanged(a: CharSequence?, b: Int, c: Int, d: Int) {}
@@ -62,20 +106,61 @@ class PosterActivity : Activity() {
         }
         etHead.addTextChangedListener(w); etPoints.addTextChangedListener(w)
 
-        preview = ImageView(this).apply { adjustViewBounds = true; setBackgroundColor(Color.BLACK) }
-        fun btn(t: String, f: () -> Unit) = Button(this).apply { text = t; setOnClickListener { f() } }
+        fun label(text: String) = TextView(this).apply {
+            this.text = text
+            textSize = 14f
+            setTextColor(Color.rgb(45, 59, 82))
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setPadding(dp(2), dp(12), 0, dp(7))
+        }
+        fun btn(text: String, primary: Boolean = false, action: () -> Unit) =
+            TextView(this).apply {
+                this.text = text
+                gravity = Gravity.CENTER
+                textSize = 15f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setTextColor(if (primary) Color.WHITE else Color.rgb(19, 30, 55))
+                background = GradientDrawable().apply {
+                    setColor(if (primary) Color.rgb(187, 39, 61) else Color.WHITE)
+                    cornerRadius = dp(13).toFloat()
+                    if (!primary) setStroke(dp(1), Color.rgb(220, 226, 236))
+                }
+                isClickable = true
+                isFocusable = true
+                setOnClickListener { action() }
+            }
 
-        col.addView(etHead); col.addView(etPoints); col.addView(etSource)
-        col.addView(btn("फोटो चुनें (अपनी गैलरी से)") {
+        col.addView(label("हेडलाइन"))
+        col.addView(etHead)
+        col.addView(label("मुख्य बिंदु"))
+        col.addView(etPoints)
+        col.addView(label("स्रोत"))
+        col.addView(etSource)
+        col.addView(btn("अपनी गैलरी से फोटो चुनें") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), pickCode)
-        })
-        col.addView(btn("मूल खबर खोलें") { openArticle() })
-        col.addView(preview, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-        col.addView(btn("Instagram / Edits पर शेयर करें") { share() })
-        col.addView(btn("गैलरी में सेव करें") { save() })
+        }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(14) })
+        col.addView(btn("मूल खबर पढ़ें") { openArticle() },
+            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(9) })
+        col.addView(label("पोस्टर का पूर्वावलोकन"))
+        preview = ImageView(this).apply {
+            adjustViewBounds = true
+            setBackgroundColor(Color.WHITE)
+            elevation = dp(3).toFloat()
+        }
+        col.addView(preview, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        col.addView(btn("पोस्टर शेयर करें", true) { share() },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(16) })
+        col.addView(btn("गैलरी में सेव करें") { save() },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
         setContentView(sv)
         refresh()
         loadDetails()
+    }
+
+    private fun fieldBackground() = GradientDrawable().apply {
+        setColor(Color.WHITE)
+        cornerRadius = dp(12).toFloat()
+        setStroke(dp(1), Color.rgb(225, 230, 238))
     }
 
     private fun buildPoints(description: String): String {

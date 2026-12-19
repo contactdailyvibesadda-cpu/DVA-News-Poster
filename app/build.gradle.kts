@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val ownerName: String = (project.findProperty("OWNER_NAME") as String?) ?: "OWNER"
+val ownerName: String = (project.findProperty("OWNER_NAME") as String?) ?: ""
 
 android {
     namespace = "com.dailyvibesadda.newsposter"

@@ -1,10 +1,10 @@
 # DVA News Poster (Android)
 
-DailyVibesAdda Android app for preparing Hindi news posters. It fetches headlines, summaries, publish times and sources from public HTTPS RSS feeds, adds available article metadata as extra detail, lets you edit the headline and key points, optionally add your own photo, and renders a 9:16 poster (2160 × 3840) with DailyVibesAdda branding, copyright footer and disclaimer. You can open the original report, share the poster to another app or save it to Pictures/DailyVibesAdda.
+DailyVibesAdda Android app for reading Hindi news and preparing news posters. Browse categories, search headlines, save stories, and tap a headline to view its summary, publisher and date, share the story, open the original report, or create a poster. Poster text and photos are editable before sharing; output is 9:16 (2160 × 3840) with DailyVibesAdda branding and disclaimer.
 
 ## Fact-lock
 
-Poster text is limited to the fields shown in the app. No dates, places, numbers or quotes are automatically added. Verify and edit all text against the source article before sharing.
+Poster text is limited to the fields shown in the app. Headlines, summaries, source names and publish times come from the selected news feed; verify and edit the details against the original article before sharing.
 
 ## Build an APK on GitHub (no private signing key required)
 
@@ -17,9 +17,9 @@ Poster text is limited to the fields shown in the app. No dates, places, numbers
 
 The debug APK is automatically signed with Android's debug certificate. This is suitable for testing and personal installation; it is not a Play Store release signature. A private release key is not needed for this workflow.
 
-## Optional app owner setting
+## Optional poster owner credit
 
-Edit `gradle.properties` and replace `OWNER_NAME=YOUR NAME HERE` with the legal owner name you want displayed in the app. Do not put signing passwords or private keys in this repository.
+`OWNER_NAME` in `gradle.properties` is blank by default, so no owner placeholder is printed on the poster. Set it only if you want to add a custom owner credit. Do not put signing passwords or private keys in this repository.
 
 ## Security notes
 
