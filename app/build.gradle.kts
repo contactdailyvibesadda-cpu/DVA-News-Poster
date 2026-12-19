@@ -9,7 +9,7 @@ val adminPasscode: String = (project.findProperty("ADMIN_PASSCODE") as String?) 
 fun String.asBuildConfigString(): String =
     buildString {
         append('"')
-        forEach {
+        this@asBuildConfigString.forEach {
             append(when (it) {
                 '\\' -> "\\\\"
                 '"' -> "\\\""
