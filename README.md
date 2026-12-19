@@ -1,10 +1,10 @@
 # DVA News Poster (Android)
 
-DailyVibesAdda Android app for reading Hindi news and preparing news posters. Browse categories, search headlines, save stories, and tap a headline to open the full report on its publisher's website. The dashboard shows headline, publisher and date only; it does not republish article text. Members can register with email/password; verified admins use a separate role-checked login. Poster text and photos are editable before sharing; output is 9:16 (2160 × 3840) with DailyVibesAdda branding and disclaimer.
+DailyVibesAdda Android app for reading Hindi news and preparing news posters. Browse categories, search headlines, save stories, and tap a headline to read its available RSS description inside the app. No publisher page or external link is opened. RSS feeds may provide only an excerpt rather than the complete publisher article; displaying full articles requires an authorized full-text source. Members can register with email/password; verified admins use a separate role-checked login. Poster text and photos are editable before sharing; output is 9:16 (2160 × 3840) with DailyVibesAdda branding and disclaimer.
 
 ## Fact-lock
 
-Poster text is limited to the fields shown in the app. Headlines, feed descriptions, source names and publish times come from the selected news feed; verify and edit details against the original article before sharing.
+Poster text is limited to the fields shown in the app. Headlines, feed descriptions, source names and publish times come from the selected news feed; verify and edit the details before sharing.
 
 ## Member and admin accounts
 
@@ -16,7 +16,7 @@ The app uses Firebase Authentication for email/password accounts and Cloud Fires
 4. Create an account in the app and verify its email. To grant the first admin, find that verified account's UID in Firebase Authentication and, as the project owner, change `members/<uid>`'s `role` field to `admin` in the Firestore console. Do not add an admin password or role-setting control to the client.
 5. Build and install the app. Admin login checks the protected Firestore role and opens the admin screen; member login returns to the news dashboard.
 
-The project has no Firebase project configuration by default, so account actions stay disabled until these project values are supplied. Do not commit Firebase service-account keys or other server credentials.
+The project has no Firebase project configuration by default, so account actions stay disabled until all three project values are supplied. If a temporary Firestore failure interrupts registration, sign in with the name entered on the account screen to retry member-profile creation. Do not commit Firebase service-account keys or other server credentials.
 
 ## Build an APK on GitHub (no private signing key required)
 

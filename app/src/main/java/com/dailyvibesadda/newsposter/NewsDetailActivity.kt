@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -106,15 +105,28 @@ class NewsDetailActivity : Activity() {
         })
 
         content.addView(TextView(this).apply {
-            text = "पूरी खबर और सभी विवरण मूल प्रकाशक की वेबसाइट पर उपलब्ध हैं। DVA News केवल शीर्षक और स्रोत जानकारी दिखाता है।"
-            textSize = 15f
-            setTextColor(muted)
-            setPadding(dp(2), dp(24), dp(2), dp(10))
+            text = "खबर का विवरण"
+            textSize = 18f
+            setTextColor(ink)
+            setTypeface(typeface, Typeface.BOLD)
+            setPadding(0, dp(22), 0, dp(8))
         })
-        content.addView(actionButton("प्रकाशक की पूरी खबर पढ़ें", true) { openArticle() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        content.addView(actionButton("खबर से पोस्टर बनाएँ", false) { createPoster() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
+        content.addView(TextView(this).apply {
+            text = NewsRepo.cleanText(item.description).ifBlank {
+                "इस खबर के लिए RSS फ़ीड में विस्तृत विवरण उपलब्ध नहीं है।"
+            }
+            textSize = 16f
+            setTextColor(Color.rgb(55, 67, 87))
+            setLineSpacing(dp(4).toFloat(), 1f)
+        })
+        content.addView(TextView(this).apply {
+            text = "दिखाया गया विवरण RSS फ़ीड में उपलब्ध सामग्री तक सीमित है।"
+            textSize = 12f
+            setTextColor(muted)
+            setPadding(0, dp(14), 0, dp(4))
+        })
+        content.addView(actionButton("खबर से पोस्टर बनाएँ", true) { createPoster() },
+            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
         val scroll = ScrollView(this).apply { addView(content) }
         screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(screen)
@@ -152,23 +164,13 @@ class NewsDetailActivity : Activity() {
     }
 
     private fun shareArticle() {
-        val shareText = listOf(item.title, item.link).filter { it.isNotBlank() }.joinToString("\n")
+        val shareText = listOf(item.title, item.source, NewsRepo.cleanText(item.description))
+            .filter { it.isNotBlank() }
+            .joinToString("\n\n")
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, shareText)
         }, "खबर शेयर करें"))
-    }
-
-    private fun openArticle() {
-        if (item.link.isBlank()) {
-            Toast.makeText(this, "मूल खबर का लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
-        } catch (_: Exception) {
-            Toast.makeText(this, "लिंक नहीं खुला", Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun createPoster() {
@@ -177,7 +179,6 @@ class NewsDetailActivity : Activity() {
             .putExtra("source", item.source)
             .putExtra("category", intent.getStringExtra("category").orEmpty())
             .putExtra("description", item.description)
-            .putExtra("published", item.published)
-            .putExtra("link", item.link))
+            .putExtra("published", item.published))
     }
 }

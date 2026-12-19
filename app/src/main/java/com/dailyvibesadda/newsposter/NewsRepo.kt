@@ -81,52 +81,6 @@ object NewsRepo {
         return out.take(40)
     }
 
-    /** Fetch a short article summary from public article metadata when it is available. */
-    fun fetchDetails(item: NewsItem): NewsItem {
-        if (item.description.length >= 180) return item
-        val conn = (URL(item.link).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 10000
-            readTimeout = 15000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DVA/1.0")
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
-        }
-        return try {
-            if (conn.responseCode != 200) return item
-            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val buffer = CharArray(8192)
-                val content = StringBuilder()
-                while (content.length < 500_000) {
-                    val count = reader.read(buffer, 0, minOf(buffer.size, 500_000 - content.length))
-                    if (count < 0) break
-                    content.append(buffer, 0, count)
-                }
-                content.toString()
-            }
-            val detail = extractMetaDescription(html)
-            if (detail.isBlank()) item else item.copy(description = detail)
-        } catch (_: Exception) {
-            item
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun extractMetaDescription(html: String): String {
-        val metaPattern = Regex(
-            "<meta[^>]+(?:property|name)=[\"'](?:og:description|description)[\"'][^>]+content=[\"']([^\"']*)[\"']",
-            RegexOption.IGNORE_CASE
-        )
-        val reversePattern = Regex(
-            "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"'](?:og:description|description)[\"']",
-            RegexOption.IGNORE_CASE
-        )
-        val raw = metaPattern.find(html)?.groupValues?.get(1)
-            ?: reversePattern.find(html)?.groupValues?.get(1)
-            ?: ""
-        return cleanText(raw).take(1200)
-    }
-
     fun cleanText(raw: String): String {
         return raw
             .replace(Regex("(?is)<(script|style).*?>.*?</\\1>"), " ")

@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -130,7 +129,6 @@ class MainActivity : Activity() {
             divider = null
             clipToPadding = false
             setPadding(dp(10), 0, dp(10), dp(10))
-            setOnItemClickListener { _, _, position, _ -> openArticle(visibleItems[position]) }
         }
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
@@ -263,20 +261,7 @@ class MainActivity : Activity() {
             .show()
     }
 
-    private fun openArticle(item: NewsItem) {
-        val uri = Uri.parse(item.link)
-        if (uri.scheme != "https" || uri.host.isNullOrBlank()) {
-            Toast.makeText(this, "मूल खबर का सुरक्षित लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, uri))
-        } catch (_: Exception) {
-            Toast.makeText(this, "मूल खबर नहीं खुली", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun openPosterOptions(item: NewsItem) {
+    private fun openNewsDetails(item: NewsItem) {
         startActivity(Intent(this, NewsDetailActivity::class.java)
             .putExtra("title", item.title)
             .putExtra("source", item.source)
@@ -289,7 +274,7 @@ class MainActivity : Activity() {
     private fun about() {
         AlertDialog.Builder(this)
             .setTitle("DailyVibesAdda News")
-            .setMessage("खबरें Google News की सार्वजनिक RSS फ़ीड से आती हैं; प्रकाशक स्रोत अलग-अलग हो सकते हैं। पूरी रिपोर्ट और संदर्भ के लिए मूल प्रकाशक का लिंक खोलें। पोस्टर साझा करने से पहले तथ्यों और सामग्री के अधिकारों की जाँच करें।")
+            .setMessage("खबरें Google News की सार्वजनिक RSS फ़ीड से आती हैं। खबर का विवरण फ़ीड में उपलब्ध सामग्री तक सीमित हो सकता है। पोस्टर साझा करने से पहले तथ्यों और सामग्री के अधिकारों की जाँच करें।")
             .setPositiveButton("ठीक है", null)
             .show()
     }
@@ -355,10 +340,10 @@ class MainActivity : Activity() {
                 setTypeface(typeface, Typeface.BOLD)
                 gravity = Gravity.END
                 setPadding(0, dp(10), 0, 0)
-                setOnClickListener { openPosterOptions(item) }
+                setOnClickListener { openNewsDetails(item) }
             })
             return card.apply {
-                setOnClickListener { openArticle(item) }
+                setOnClickListener { openNewsDetails(item) }
                 isClickable = true
                 isFocusable = true
             }.also {

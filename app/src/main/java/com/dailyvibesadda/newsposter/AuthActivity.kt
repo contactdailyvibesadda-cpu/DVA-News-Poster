@@ -87,6 +87,9 @@ class AuthActivity : Activity() {
         val ready = FirebaseServices.initialize(this)
         if (!ready) {
             status.text = "Firebase सेटअप अधूरा है। README में दिए project values जोड़ने के बाद लॉगिन चालू होगा।"
+            displayName.isEnabled = false
+            email.isEnabled = false
+            password.isEnabled = false
             setBusy(true)
         }
     }
@@ -162,36 +165,35 @@ class AuthActivity : Activity() {
                     finishWith("अकाउंट बना, लेकिन सदस्य प्रोफ़ाइल शुरू नहीं हो सकी। दोबारा लॉगिन करें।")
                     return@createComplete
                 }
-                val profileUpdate = UserProfileChangeRequest.Builder().setDisplayName(name).build()
-                user.updateProfile(profileUpdate).addOnCompleteListener(this) profileComplete@{ profileTask ->
-                    if (!profileTask.isSuccessful) {
-                        finishWith("अकाउंट बना, लेकिन प्रोफ़ाइल सेव नहीं हुई। लॉगिन करके फिर कोशिश करें।")
-                        return@profileComplete
-                    }
-                    val profile = mapOf(
-                        "displayName" to name,
-                        "email" to emailAddress,
-                        "role" to "member",
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
-                    FirebaseServices.members().collection("members").document(user.uid).set(profile)
-                        .addOnCompleteListener(this) memberProfileComplete@{ profileResult ->
-                            if (!profileResult.isSuccessful) {
-                                finishWith("अकाउंट बना, लेकिन सदस्य प्रोफ़ाइल सेव नहीं हुई। लॉगिन करके फिर कोशिश करें।")
-                                return@memberProfileComplete
-                            }
+                val profile = mapOf(
+                    "displayName" to name,
+                    "email" to emailAddress,
+                    "role" to "member",
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                FirebaseServices.members().collection("members").document(user.uid).set(profile)
+                    .addOnCompleteListener(this) memberProfileComplete@{ profileResult ->
+                        if (!profileResult.isSuccessful) {
+                            finishWith("अकाउंट बन गया, लेकिन सदस्य प्रोफ़ाइल सेव नहीं हुई। लॉगिन करते समय अपना नाम भरकर फिर कोशिश करें।")
+                            return@memberProfileComplete
+                        }
+                        val profileUpdate = UserProfileChangeRequest.Builder().setDisplayName(name).build()
+                        user.updateProfile(profileUpdate).addOnCompleteListener(this) profileComplete@{ profileTask ->
                             user.sendEmailVerification()
                                 .addOnCompleteListener(this) verificationComplete@{ verification ->
                                     setBusy(false)
                                     verifyEmailButton.visibility = View.VISIBLE
-                                    status.text = if (verification.isSuccessful) {
-                                        "अकाउंट बन गया। सदस्य सुविधाओं के लिए ईमेल सत्यापित करें।"
-                                    } else {
-                                        "अकाउंट बन गया, लेकिन सत्यापन ईमेल नहीं भेजा जा सका। दोबारा भेजने का विकल्प इस्तेमाल करें।"
+                                    status.text = when {
+                                        !verification.isSuccessful ->
+                                            "अकाउंट बन गया, लेकिन सत्यापन ईमेल नहीं भेजा जा सका। दोबारा भेजने का विकल्प इस्तेमाल करें।"
+                                        !profileTask.isSuccessful ->
+                                            "अकाउंट बन गया। सदस्य सुविधाओं के लिए ईमेल सत्यापित करें। प्रोफ़ाइल नाम सुरक्षित है।"
+                                        else ->
+                                            "अकाउंट बन गया। सदस्य सुविधाओं के लिए ईमेल सत्यापित करें।"
                                     }
                                 }
                         }
-                }
+                    }
             }
     }
 
@@ -231,7 +233,13 @@ class AuthActivity : Activity() {
                         status.text = "लॉगिन से पहले ईमेल सत्यापित करें।"
                         return@reloadComplete
                     }
-                    readRole(user, expectedRole)
+                    user.getIdToken(true).addOnCompleteListener(this) tokenRefreshComplete@{ token ->
+                        if (!token.isSuccessful) {
+                            finishWith("सत्यापन अपडेट नहीं हो सका। इंटरनेट जाँचकर फिर कोशिश करें।")
+                            return@tokenRefreshComplete
+                        }
+                        readRole(user, expectedRole)
+                    }
                 }
             }
     }
@@ -245,9 +253,10 @@ class AuthActivity : Activity() {
                 }
                 val profile = task.result
                 if (!profile.exists()) {
-                    val name = user.displayName.orEmpty()
-                    if (expectedRole != "member" || name.isBlank()) {
-                        finishWith("सदस्य प्रोफ़ाइल उपलब्ध नहीं है। सहायता के लिए व्यवस्थापक से संपर्क करें।")
+                    val name = user.displayName?.trim()?.takeIf { it.length in 2..80 }
+                        ?: displayName.text.toString().trim().takeIf { it.length in 2..80 }
+                    if (expectedRole != "member" || name == null) {
+                        finishWith("सदस्य प्रोफ़ाइल उपलब्ध नहीं है। अपना नाम भरें और सदस्य लॉगिन फिर से करें।")
                         return@roleReadComplete
                     }
                     val memberProfile = mapOf(
