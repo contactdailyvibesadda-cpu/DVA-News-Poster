@@ -37,32 +37,6 @@ object NewsRepo {
             setRequestProperty("User-Agent", "DVANewsPoster/1.0")
         }
 
-        object NewsBookmarks {
-            private const val PREFS = "saved_news"
-            private const val KEY_LINKS = "links"
-
-            fun get(context: Context): Set<String> =
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .getStringSet(KEY_LINKS, emptySet())
-                    ?.toSet()
-                    ?: emptySet()
-
-            fun contains(context: Context, link: String): Boolean = link in get(context)
-
-            fun toggle(context: Context, link: String): Boolean {
-                if (link.isBlank()) return false
-                val links = get(context).toMutableSet()
-                val saved = if (links.remove(link)) false else {
-                    links.add(link)
-                    true
-                }
-                context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                    .edit()
-                    .putStringSet(KEY_LINKS, links)
-                    .apply()
-                return saved
-            }
-        }
         try {
             if (conn.responseCode != 200) throw RuntimeException("HTTP ${conn.responseCode}")
             return parse(conn.inputStream)
@@ -95,6 +69,33 @@ object NewsRepo {
                     if (t.isNotEmpty() && link.startsWith("https://")) out.add(
                         NewsItem(t, s, link, description, published)
                     )
+                }
+            }
+
+            object NewsBookmarks {
+                private const val PREFS = "saved_news"
+                private const val KEY_LINKS = "links"
+
+                fun get(context: Context): Set<String> =
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .getStringSet(KEY_LINKS, emptySet())
+                        ?.toSet()
+                        ?: emptySet()
+
+                fun contains(context: Context, link: String): Boolean = link in get(context)
+
+                fun toggle(context: Context, link: String): Boolean {
+                    if (link.isBlank()) return false
+                    val links = get(context).toMutableSet()
+                    val saved = if (links.remove(link)) false else {
+                        links.add(link)
+                        true
+                    }
+                    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                        .edit()
+                        .putStringSet(KEY_LINKS, links)
+                        .apply()
+                    return saved
                 }
             }
             ev = p.next()

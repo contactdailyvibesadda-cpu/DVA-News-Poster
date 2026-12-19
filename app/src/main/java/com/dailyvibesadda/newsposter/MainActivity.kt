@@ -83,7 +83,7 @@ class MainActivity : Activity() {
         root.addView(header)
 
         search = EditText(this).apply {
-            singleLine = true
+            isSingleLine = true
             textSize = 15f
             setTextColor(ink)
             setHintTextColor(muted)
