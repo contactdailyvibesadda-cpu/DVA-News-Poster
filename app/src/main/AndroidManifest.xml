@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The ONLY permission: needed to fetch public news RSS over HTTPS. -->
+    <!-- The ONLY permission: needed to fetch Wikinews articles over HTTPS. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

@@ -4,6 +4,23 @@ plugins {
 }
 
 val ownerName: String = (project.findProperty("OWNER_NAME") as String?) ?: ""
+val adminPasscode: String = (project.findProperty("ADMIN_PASSCODE") as String?) ?: ""
+
+fun String.asBuildConfigString(): String =
+    buildString {
+        append('"')
+        forEach {
+            append(when (it) {
+                '\\' -> "\\\\"
+                '"' -> "\\\""
+                '\n' -> "\\n"
+                '\r' -> "\\r"
+                '\t' -> "\\t"
+                else -> it
+            })
+        }
+        append('"')
+    }
 
 android {
     namespace = "com.dailyvibesadda.newsposter"
@@ -15,7 +32,8 @@ android {
         targetSdk = 34
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "OWNER_NAME", "\"$ownerName\"")
+        buildConfigField("String", "OWNER_NAME", ownerName.asBuildConfigString())
+        buildConfigField("String", "ADMIN_PASSCODE", adminPasscode.asBuildConfigString())
     }
 
     buildFeatures { buildConfig = true }

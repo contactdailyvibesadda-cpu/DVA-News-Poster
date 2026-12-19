@@ -7,7 +7,6 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import android.provider.MediaStore
 import android.text.Editable
@@ -27,7 +26,8 @@ class PosterActivity : Activity() {
     private var source = ""; private var category = ""
     private var link = ""
     private var published = ""
-    private var initialPointText = ""
+    private var attribution = ""
+    private var reuseTerms = ""
     private var photo: Bitmap? = null
     private val pickCode = 11
 
@@ -35,10 +35,17 @@ class PosterActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        if (!AdminSession.isAuthenticated) {
+            Toast.makeText(this, "पोस्टर सुविधा केवल एडमिन के लिए है", Toast.LENGTH_SHORT).show()
+            finish()
+            return
+        }
         source = intent.getStringExtra("source") ?: ""
         category = intent.getStringExtra("category") ?: ""
         link = intent.getStringExtra("link") ?: ""
         published = intent.getStringExtra("published") ?: ""
+        attribution = intent.getStringExtra("attribution") ?: ""
+        reuseTerms = intent.getStringExtra("reuseTerms") ?: ""
         window.statusBarColor = Color.rgb(18, 30, 54)
         window.navigationBarColor = Color.rgb(246, 248, 252)
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
@@ -74,7 +81,7 @@ class PosterActivity : Activity() {
             background = fieldBackground()
         }
         etPoints = EditText(this).apply {
-            hint = "मुख्य बिंदु — हर लाइन में एक तथ्य"
+            hint = "पूरी खबर"
             setTextColor(Color.rgb(19, 30, 55))
             setHintTextColor(Color.rgb(125, 137, 155))
             textSize = 15f
@@ -84,7 +91,6 @@ class PosterActivity : Activity() {
             background = fieldBackground()
             setText(buildPoints(intent.getStringExtra("description") ?: ""))
         }
-        initialPointText = etPoints.text.toString()
         val etSource = EditText(this).apply {
             setText(source)
             hint = "स्रोत"
@@ -132,15 +138,13 @@ class PosterActivity : Activity() {
 
         col.addView(label("हेडलाइन"))
         col.addView(etHead)
-        col.addView(label("मुख्य बिंदु"))
+        col.addView(label("पूरी खबर"))
         col.addView(etPoints)
         col.addView(label("स्रोत"))
         col.addView(etSource)
         col.addView(btn("अपनी गैलरी से फोटो चुनें") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), pickCode)
         }, LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(14) })
-        col.addView(btn("मूल खबर पढ़ें") { openArticle() },
-            LinearLayout.LayoutParams(-1, dp(50)).apply { topMargin = dp(9) })
         col.addView(label("पोस्टर का पूर्वावलोकन"))
         preview = ImageView(this).apply {
             adjustViewBounds = true
@@ -154,7 +158,6 @@ class PosterActivity : Activity() {
             LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
         setContentView(sv)
         refresh()
-        loadDetails()
     }
 
     private fun fieldBackground() = GradientDrawable().apply {
@@ -165,52 +168,19 @@ class PosterActivity : Activity() {
 
     private fun buildPoints(description: String): String {
         val clean = NewsRepo.cleanText(description)
-        if (clean.isBlank()) return ""
-        val sentences = clean.split(Regex("[।.!?\\n]+"))
-            .map { it.trim() }
-            .filter { it.length >= 8 }
-            .distinct()
-            .take(6)
-        return if (sentences.isNotEmpty()) sentences.joinToString("\n") else clean.take(600)
+        return clean.replace(Regex("\n{3,}"), "\n\n").trim()
     }
 
-    private fun loadDetails() {
-        if (link.isBlank()) return
-        Thread {
-            val base = NewsItem(
-                etHead.text.toString(),
-                source,
-                link,
-                intent.getStringExtra("description") ?: "",
-                intent.getStringExtra("published") ?: ""
-            )
-            val detail = NewsRepo.fetchDetails(base)
-            if (detail.description.isNotBlank() && detail.description != base.description) {
-                runOnUiThread {
-                    val points = buildPoints(detail.description)
-                    if (points.isNotBlank() &&
-                        (etPoints.text.isBlank() || etPoints.text.toString() == initialPointText)
-                    ) etPoints.setText(points)
-                }
-            }
-        }.start()
-    }
-
-    private fun openArticle() {
-        if (link.isBlank()) {
-            Toast.makeText(this, "मूल खबर का लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
-        } catch (_: Exception) {
-            Toast.makeText(this, "लिंक नहीं खुला", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun points() = etPoints.text.toString().split("\n")
+    private fun points() = etPoints.text.toString().split(Regex("\n\\s*\n")).map { it.trim() }
     private fun build(scale: Float): Bitmap {
-        val sourceText = listOf(source, published).filter { it.isNotBlank() }.joinToString(" • ")
+        val sourceText = listOf(
+            source,
+            published,
+            "श्रेय: $attribution",
+            "लेख: $link",
+            "पुनः उपयोग: $reuseTerms",
+            if (reuseTerms == NewsRepo.LICENSE_NAME) "लाइसेंस: ${NewsRepo.LICENSE_URL}" else ""
+        ).filter { it.isNotBlank() }.joinToString(" • ")
         return PosterRenderer.render(etHead.text.toString(), points(), sourceText, category, photo, BuildConfig.OWNER_NAME, scale)
     }
     private fun refresh() { preview.setImageBitmap(build(0.5f)) }

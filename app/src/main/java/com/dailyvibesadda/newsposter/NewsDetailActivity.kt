@@ -6,7 +6,6 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -30,7 +29,9 @@ class NewsDetailActivity : Activity() {
             intent.getStringExtra("source") ?: "",
             intent.getStringExtra("link") ?: "",
             intent.getStringExtra("description") ?: "",
-            intent.getStringExtra("published") ?: ""
+            intent.getStringExtra("published") ?: "",
+            intent.getStringExtra("attribution") ?: "Wikinews contributors",
+            intent.getStringExtra("reuseTerms") ?: NewsRepo.LICENSE_NAME
         )
         window.statusBarColor = Color.rgb(18, 30, 54)
         window.navigationBarColor = Color.WHITE
@@ -117,43 +118,51 @@ class NewsDetailActivity : Activity() {
             }
         }
         detailCard.addView(TextView(this).apply {
-            text = "खबर का सार"
+            text = "पूरी खबर"
             textSize = 16f
             setTextColor(ink)
             setTypeface(typeface, Typeface.BOLD)
         })
+        val articleText = NewsRepo.cleanText(item.description)
         summaryStatus = TextView(this).apply {
-            text = "प्रकाशक से उपलब्ध अतिरिक्त जानकारी देखी जा रही है…"
+            text = if (articleText.isBlank()) {
+                "इस श्रेणी के लिए पूरा लेख उपलब्ध नहीं है"
+            } else {
+                "पूरा लेख • ${item.reuseTerms}"
+            }
             textSize = 12f
             setTextColor(muted)
             setPadding(0, dp(8), 0, dp(8))
         }
         detailCard.addView(summaryStatus)
         summary = TextView(this).apply {
-            text = NewsRepo.cleanText(item.description).ifBlank {
-                "इस खबर के लिए RSS फ़ीड में अलग सारांश उपलब्ध नहीं है। पूरी रिपोर्ट के लिए मूल प्रकाशक का लिंक खोलें।"
-            }
+            text = articleText.ifBlank { "इस खबर के लिए कोई अतिरिक्त विवरण उपलब्ध नहीं है।" }
             textSize = 16f
             setTextColor(Color.rgb(55, 67, 87))
             setLineSpacing(dp(4).toFloat(), 1f)
+            setTextIsSelectable(true)
         }
         detailCard.addView(summary)
+        if (articleText.isNotBlank()) {
+            detailCard.addView(TextView(this).apply {
+                text = "श्रेय: ${item.attribution}\nस्रोत: ${item.link}\nपुनः उपयोग: ${item.reuseTerms}" +
+                    if (item.reuseTerms == NewsRepo.LICENSE_NAME) "\nलाइसेंस: ${NewsRepo.LICENSE_URL}" else ""
+                textSize = 12f
+                setTextColor(muted)
+                setTextIsSelectable(true)
+                setPadding(0, dp(14), 0, 0)
+            })
+        }
         content.addView(detailCard, LinearLayout.LayoutParams(-1, -2).apply {
             topMargin = dp(20)
         })
 
+        if (AdminSession.isAuthenticated) {
+            content.addView(actionButton("पूरे समाचार का पोस्टर बनाएँ", false) { createPoster() },
+                LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(18) })
+        }
         content.addView(TextView(this).apply {
-            text = "तथ्यों और पूरे संदर्भ के लिए मूल प्रकाशक की रिपोर्ट देखें।"
-            textSize = 13f
-            setTextColor(muted)
-            setPadding(dp(2), dp(16), dp(2), dp(4))
-        })
-        content.addView(actionButton("मूल खबर पढ़ें", true) { openArticle() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(8) })
-        content.addView(actionButton("खबर से पोस्टर बनाएँ", false) { createPoster() },
-            LinearLayout.LayoutParams(-1, dp(52)).apply { topMargin = dp(10) })
-        content.addView(TextView(this).apply {
-            text = "सारांश सार्वजनिक समाचार फ़ीड और उपलब्ध प्रकाशक मेटाडेटा पर आधारित है।"
+            text = "इस ऐप में बाहरी समाचार वेबसाइट नहीं खोली जाती।"
             textSize = 12f
             setTextColor(muted)
             setPadding(dp(2), dp(18), dp(2), 0)
@@ -163,7 +172,6 @@ class NewsDetailActivity : Activity() {
         setContentView(screen)
 
         updateSaveButton()
-        loadPublisherSummary()
     }
 
     private fun actionButton(label: String, primary: Boolean, action: () -> Unit) =
@@ -183,26 +191,6 @@ class NewsDetailActivity : Activity() {
             setOnClickListener { action() }
         }
 
-    private fun loadPublisherSummary() {
-        if (item.link.isBlank()) {
-            summaryStatus.text = "मूल रिपोर्ट का लिंक उपलब्ध नहीं है"
-            return
-        }
-        Thread {
-            val detailed = NewsRepo.fetchDetails(item)
-            runOnUiThread {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                val text = NewsRepo.cleanText(detailed.description)
-                if (text.isNotBlank()) {
-                    summary.text = text
-                    summaryStatus.text = "उपलब्ध रिपोर्ट विवरण"
-                } else {
-                    summaryStatus.text = "फ़ीड में उपलब्ध सारांश"
-                }
-            }
-        }.start()
-    }
-
     private fun updateSaveButton() {
         val saved = NewsBookmarks.contains(this, item.link)
         saveButton.text = if (saved) "★" else "☆"
@@ -216,23 +204,16 @@ class NewsDetailActivity : Activity() {
     }
 
     private fun shareArticle() {
-        val shareText = listOf(item.title, item.link).filter { it.isNotBlank() }.joinToString("\n")
+        val shareText = listOf(item.title, NewsRepo.cleanText(item.description))
+            .filter { it.isNotBlank() }.joinToString("\n\n")
+            .plus(
+                "\n\nश्रेय: ${item.attribution}\nस्रोत: ${item.link}\nपुनः उपयोग: ${item.reuseTerms}" +
+                    if (item.reuseTerms == NewsRepo.LICENSE_NAME) "\nलाइसेंस: ${NewsRepo.LICENSE_URL}" else ""
+            )
         startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_TEXT, shareText)
         }, "खबर शेयर करें"))
-    }
-
-    private fun openArticle() {
-        if (item.link.isBlank()) {
-            Toast.makeText(this, "मूल खबर का लिंक उपलब्ध नहीं है", Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(item.link)))
-        } catch (_: Exception) {
-            Toast.makeText(this, "लिंक नहीं खुला", Toast.LENGTH_SHORT).show()
-        }
     }
 
     private fun createPoster() {
@@ -242,6 +223,8 @@ class NewsDetailActivity : Activity() {
             .putExtra("category", intent.getStringExtra("category").orEmpty())
             .putExtra("description", item.description)
             .putExtra("published", item.published)
+            .putExtra("attribution", item.attribution)
+            .putExtra("reuseTerms", item.reuseTerms)
             .putExtra("link", item.link))
     }
 }

@@ -1,10 +1,10 @@
 // Copyright (c) DailyVibesAdda / app owner. All rights reserved. See LICENSE.
 package com.dailyvibesadda.newsposter
 
-import android.util.Xml
 import android.content.Context
-import org.xmlpull.v1.XmlPullParser
+import org.json.JSONObject
 import java.net.HttpURLConnection
+import java.net.MalformedURLException
 import java.net.URL
 import java.net.URLEncoder
 
@@ -13,115 +13,135 @@ data class NewsItem(
     val source: String,
     val link: String,
     val description: String = "",
-    val published: String = ""
+    val published: String = "",
+    val attribution: String = "Wikinews contributors",
+    val reuseTerms: String = "CC BY 2.5"
 )
 
-/** Categories -> Hindi Google News search queries (public RSS, HTTPS only). */
+/** Fetches full articles from Wikinews, whose text is available under CC BY 2.5. */
 object NewsRepo {
+    const val LICENSE_NAME = "CC BY 2.5"
+    const val LICENSE_URL = "https://creativecommons.org/licenses/by/2.5/"
+
     val categories = linkedMapOf(
-        "बॉलीवुड" to "बॉलीवुड",
-        "क्रिकेट" to "क्रिकेट",
-        "राजनीति" to "राजनीति",
-        "टेक्नोलॉजी" to "टेक्नोलॉजी",
-        "खेल" to "खेल",
-        "बिज़नेस" to "बिज़नेस",
-        "प्रेरणादायक" to "प्रेरणादायक कहानी",
-        "वायरल" to "वायरल"
+        "बॉलीवुड" to "Bollywood",
+        "क्रिकेट" to "cricket",
+        "राजनीति" to "politics",
+        "टेक्नोलॉजी" to "technology",
+        "खेल" to "sports",
+        "बिज़नेस" to "business",
+        "प्रेरणादायक" to "inspiring people",
+        "वायरल" to "viral",
+        "हिंदी सरकारी" to ""
     )
 
     fun fetch(categoryLabel: String): List<NewsItem> {
-        val q = URLEncoder.encode(categories[categoryLabel] ?: categoryLabel, "UTF-8")
-        val url = "https://news.google.com/rss/search?q=$q&hl=hi&gl=IN&ceid=IN:hi"
+        if (categoryLabel == "हिंदी सरकारी") return fetchPibHindi()
+        val query = URLEncoder.encode(categories[categoryLabel] ?: categoryLabel, "UTF-8")
+        val url = "https://en.wikinews.org/w/api.php?action=query&generator=search" +
+            "&gsrsearch=$query&gsrnamespace=0&gsrlimit=30" +
+            "&prop=extracts%7Cinfo&explaintext=1&exsectionformat=plain&inprop=url" +
+            "&format=json&formatversion=2"
         val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 10000; readTimeout = 15000
-            setRequestProperty("User-Agent", "DVANewsPoster/1.0")
+            connectTimeout = 10000; readTimeout = 20000
+            setRequestProperty("User-Agent", "DailyVibesAddaNews/1.0 (Android)")
         }
 
         try {
             if (conn.responseCode != 200) throw RuntimeException("HTTP ${conn.responseCode}")
-            return parse(conn.inputStream)
-        } finally { conn.disconnect() }
-    }
-
-    private fun parse(input: java.io.InputStream): List<NewsItem> {
-        val p = Xml.newPullParser()
-        p.setInput(input, "UTF-8")
-        val out = mutableListOf<NewsItem>()
-        var inItem = false; var title = ""; var link = ""; var src = ""
-        var description = ""; var published = ""
-        var ev = p.eventType
-        while (ev != XmlPullParser.END_DOCUMENT) {
-            when (ev) {
-                XmlPullParser.START_TAG -> when (p.name) {
-                    "item" -> { inItem = true; title = ""; link = ""; src = ""; description = ""; published = "" }
-                    "title" -> if (inItem) title = p.nextText().trim()
-                    "link" -> if (inItem) link = p.nextText().trim()
-                    "source" -> if (inItem) src = p.nextText().trim()
-                    "description" -> if (inItem) description = cleanText(p.nextText())
-                    "pubDate" -> if (inItem) published = cleanPublished(p.nextText())
-                }
-                XmlPullParser.END_TAG -> if (p.name == "item") {
-                    inItem = false
-                    var t = title; var s = src
-                    // Google News titles look like "Headline - Source"
-                    val idx = t.lastIndexOf(" - ")
-                    if (idx > 0) { if (s.isEmpty()) s = t.substring(idx + 3).trim(); t = t.substring(0, idx).trim() }
-                    if (t.isNotEmpty() && link.startsWith("https://")) out.add(
-                        NewsItem(t, s, link, description, published)
+            val response = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val pages = JSONObject(response).optJSONObject("query")?.optJSONArray("pages")
+                ?: return emptyList()
+            return (0 until pages.length()).mapNotNull { index ->
+                val page = pages.optJSONObject(index) ?: return@mapNotNull null
+                val title = page.optString("title", "").trim()
+                val article = cleanText(page.optString("extract", ""))
+                val link = page.optString("fullurl", "")
+                    .ifBlank { "https://en.wikinews.org/wiki/${URLEncoder.encode(title.replace(' ', '_'), "UTF-8")}" }
+                if (title.isBlank() || article.isBlank() || !link.startsWith("https://en.wikinews.org/")) {
+                    null
+                } else {
+                    NewsItem(
+                        title, "Wikinews • $LICENSE_NAME", link, article,
+                        attribution = "Wikinews contributors",
+                        reuseTerms = LICENSE_NAME
                     )
                 }
             }
-
-            ev = p.next()
-        }
-
-        return out.take(40)
+        } finally { conn.disconnect() }
     }
 
-    /** Fetch a short article summary from public article metadata when it is available. */
-    fun fetchDetails(item: NewsItem): NewsItem {
-        if (item.description.length >= 180) return item
-        val conn = (URL(item.link).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
+    private fun fetchPibHindi(): List<NewsItem> {
+        val url = "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10000
-            readTimeout = 15000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) DVA/1.0")
-            setRequestProperty("Accept", "text/html,application/xhtml+xml")
+            readTimeout = 20000
+            setRequestProperty("User-Agent", "DailyVibesAddaNews/1.0 (Android)")
         }
-        return try {
-            if (conn.responseCode != 200) return item
-            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val buffer = CharArray(8192)
-                val content = StringBuilder()
-                while (content.length < 500_000) {
-                    val count = reader.read(buffer, 0, minOf(buffer.size, 500_000 - content.length))
-                    if (count < 0) break
-                    content.append(buffer, 0, count)
-                }
-                content.toString()
-            }
-            val detail = extractMetaDescription(html)
-            if (detail.isBlank()) item else item.copy(description = detail)
-        } catch (_: Exception) {
-            item
+        try {
+            if (conn.responseCode != 200) throw RuntimeException("PIB HTTP ${conn.responseCode}")
+            return parsePibFeed(conn.inputStream)
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun extractMetaDescription(html: String): String {
-        val metaPattern = Regex(
-            "<meta[^>]+(?:property|name)=[\"'](?:og:description|description)[\"'][^>]+content=[\"']([^\"']*)[\"']",
-            RegexOption.IGNORE_CASE
-        )
-        val reversePattern = Regex(
-            "<meta[^>]+content=[\"']([^\"']*)[\"'][^>]+(?:property|name)=[\"'](?:og:description|description)[\"']",
-            RegexOption.IGNORE_CASE
-        )
-        val raw = metaPattern.find(html)?.groupValues?.get(1)
-            ?: reversePattern.find(html)?.groupValues?.get(1)
-            ?: ""
-        return cleanText(raw).take(1200)
+    private fun parsePibFeed(input: java.io.InputStream): List<NewsItem> {
+        val parser = android.util.Xml.newPullParser()
+        parser.setInput(input, "UTF-8")
+        val items = mutableListOf<NewsItem>()
+        var inItem = false
+        var title = ""
+        var link = ""
+        var description = ""
+        var content = ""
+        var published = ""
+        var event = parser.eventType
+        while (event != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+            when (event) {
+                org.xmlpull.v1.XmlPullParser.START_TAG -> when (parser.name.substringAfter(':')) {
+                    "item" -> {
+                        inItem = true
+                        title = ""
+                        link = ""
+                        description = ""
+                        content = ""
+                        published = ""
+                    }
+                    "title" -> if (inItem) title = parser.nextText().trim()
+                    "link" -> if (inItem) link = parser.nextText().trim()
+                    "description" -> if (inItem) description = cleanText(parser.nextText())
+                    "encoded" -> if (inItem) content = cleanText(parser.nextText())
+                    "pubDate" -> if (inItem) published = parser.nextText().trim()
+                }
+                org.xmlpull.v1.XmlPullParser.END_TAG -> if (parser.name.substringAfter(':') == "item") {
+                    inItem = false
+                    val host = try {
+                        URL(link).host.lowercase()
+                    } catch (_: MalformedURLException) {
+                        ""
+                    }
+                    val article = content.ifBlank { description }
+                    if (title.isNotBlank() && article.isNotBlank() &&
+                        (host == "pib.gov.in" || host.endsWith(".pib.gov.in"))
+                    ) {
+                        items.add(
+                            NewsItem(
+                                title = cleanText(title),
+                                source = "प्रेस सूचना ब्यूरो • भारत सरकार",
+                                link = link,
+                                description = article,
+                                published = cleanPublished(published),
+                                attribution = "प्रेस सूचना ब्यूरो, भारत सरकार",
+                                reuseTerms = "PIB सामग्री; साझा करने पर स्रोत का उल्लेख करें"
+                            )
+                        )
+                    }
+                }
+            }
+            event = parser.next()
+        }
+        return items.take(40)
     }
 
     fun cleanText(raw: String): String {
@@ -143,19 +163,17 @@ object NewsRepo {
             .replace(Regex(" *\\n *"), "\n")
             .replace(Regex("\\n{3,}"), "\n\n")
             .replace(Regex("[ ]{2,}"), " ")
+            .replace(Regex("(?m)^\\s*\\[\\d+\\]\\s*$"), "")
+            .replace(Regex("\\n{3,}"), "\n\n")
             .trim()
     }
 
     private fun cleanPublished(raw: String): String {
         val value = raw.trim()
-        return try {
-            val match = Regex(
-                "(\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{4}|[A-Za-z]{3},\\s+\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{4})"
-            ).find(value)
-            match?.groupValues?.get(1) ?: value
-        } catch (_: Exception) {
-            value
-        }
+        val match = Regex(
+            "(\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{4}|[A-Za-z]{3},\\s+\\d{1,2}\\s+[A-Za-z]{3}\\s+\\d{4})"
+        ).find(value)
+        return match?.groupValues?.get(1) ?: value
     }
 }
 
@@ -183,5 +201,20 @@ object NewsBookmarks {
             .putStringSet(KEY_LINKS, links)
             .apply()
         return saved
+    }
+}
+
+object AdminSession {
+    var isAuthenticated = false
+        private set
+
+    fun authenticate(passcode: String): Boolean {
+        if (BuildConfig.ADMIN_PASSCODE.isBlank() || passcode != BuildConfig.ADMIN_PASSCODE) return false
+        isAuthenticated = true
+        return true
+    }
+
+    fun logout() {
+        isAuthenticated = false
     }
 }

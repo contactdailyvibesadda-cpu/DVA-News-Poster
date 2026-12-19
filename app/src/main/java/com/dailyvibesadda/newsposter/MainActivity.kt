@@ -23,6 +23,7 @@ class MainActivity : Activity() {
     private lateinit var search: EditText
     private lateinit var savedButton: TextView
     private lateinit var refreshButton: TextView
+    private lateinit var adminButton: TextView
     private lateinit var categoryRow: LinearLayout
     private var current = NewsRepo.categories.keys.first()
     private var savedOnly = false
@@ -80,6 +81,9 @@ class MainActivity : Activity() {
         val about = toolButton("⋯", "जानकारी")
         about.setOnClickListener { about() }
         header.addView(about)
+        adminButton = toolButton("🔒", "एडमिन")
+        adminButton.setOnClickListener { adminAccess() }
+        header.addView(adminButton)
         root.addView(header)
 
         search = EditText(this).apply {
@@ -130,6 +134,7 @@ class MainActivity : Activity() {
         root.addView(list, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
         updateSavedButton()
+        updateAdminButton()
         load(current)
     }
 
@@ -223,12 +228,53 @@ class MainActivity : Activity() {
         savedButton.setTextColor(if (savedOnly) Color.rgb(255, 213, 106) else Color.WHITE)
     }
 
+    private fun updateAdminButton() {
+        adminButton.text = if (AdminSession.isAuthenticated) "🔓\nएडमिन" else "🔒\nएडमिन"
+    }
+
+    private fun adminAccess() {
+        if (AdminSession.isAuthenticated) {
+            AdminSession.logout()
+            updateAdminButton()
+            Toast.makeText(this, "एडमिन मोड बंद किया", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (BuildConfig.ADMIN_PASSCODE.isBlank()) {
+            AlertDialog.Builder(this)
+                .setTitle("एडमिन पासकोड सेट नहीं है")
+                .setMessage("बिल्ड करते समय -PADMIN_PASSCODE=... सेट करें।")
+                .setPositiveButton("ठीक है", null)
+                .show()
+            return
+        }
+        val input = EditText(this).apply {
+            hint = "पासकोड"
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        AlertDialog.Builder(this)
+            .setTitle("एडमिन लॉगिन")
+            .setView(input)
+            .setNegativeButton("रद्द करें", null)
+            .setPositiveButton("लॉगिन") { _, _ ->
+                if (AdminSession.authenticate(input.text.toString())) {
+                    updateAdminButton()
+                    Toast.makeText(this, "एडमिन मोड चालू", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "गलत पासकोड", Toast.LENGTH_SHORT).show()
+                }
+            }
+            .show()
+    }
+
     private fun openDetails(item: NewsItem) {
         startActivity(Intent(this, NewsDetailActivity::class.java)
             .putExtra("title", item.title)
             .putExtra("source", item.source)
             .putExtra("description", item.description)
             .putExtra("published", item.published)
+            .putExtra("attribution", item.attribution)
+            .putExtra("reuseTerms", item.reuseTerms)
             .putExtra("link", item.link)
             .putExtra("category", current))
     }
@@ -236,7 +282,7 @@ class MainActivity : Activity() {
     private fun about() {
         AlertDialog.Builder(this)
             .setTitle("DailyVibesAdda News")
-            .setMessage("खबरें सार्वजनिक RSS स्रोतों से ली जाती हैं। पूरी रिपोर्ट और संदर्भ के लिए मूल प्रकाशक का लिंक खोलें। पोस्टर साझा करने से पहले सभी तथ्यों की जाँच करें।")
+            .setMessage("खबरें Wikinews से ली जाती हैं और ऐप में पढ़ी जा सकती हैं। लेख CC BY 2.5 लाइसेंस के अंतर्गत हैं; पोस्टर में स्रोत और लाइसेंस का श्रेय शामिल रहता है।")
             .setPositiveButton("ठीक है", null)
             .show()
     }
